@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import frappe
 from frappe.utils import now_datetime
+from frappe.utils.password import remove_encrypted_password, set_encrypted_password
 
 from salesforce_mcp_ai.services.oauth_service import SalesforceOAuthError, SalesforceOAuthService
 
@@ -37,15 +38,19 @@ class SalesforceService:
             raise SalesforceNotConnected("Your Salesforce session expired. Please reconnect.")
         try:
             payload = SalesforceOAuthService().refresh(refresh_token)
-            doc.set_password("access_token", payload["access_token"])
-            if payload.get("refresh_token"):
-                doc.set_password("refresh_token", payload["refresh_token"])
             doc.salesforce_instance_url = payload.get("instance_url") or doc.salesforce_instance_url
             doc.token_issued_at = now_datetime()
             doc.token_expiry = now_datetime() + timedelta(hours=2)
             doc.last_token_refresh = now_datetime()
             doc.flags.ignore_permissions = True
             doc.save()
+            set_encrypted_password(
+                "Salesforce Connection", doc.name, payload["access_token"], fieldname="access_token"
+            )
+            if payload.get("refresh_token"):
+                set_encrypted_password(
+                    "Salesforce Connection", doc.name, payload["refresh_token"], fieldname="refresh_token"
+                )
             frappe.db.commit()
             return payload["access_token"]
         except SalesforceOAuthError:
@@ -55,9 +60,8 @@ class SalesforceService:
     @staticmethod
     def _disconnect(doc) -> None:
         doc.connected = 0
-        doc.set_password("access_token", "")
-        doc.set_password("refresh_token", "")
         doc.flags.ignore_permissions = True
         doc.save()
+        remove_encrypted_password("Salesforce Connection", doc.name, fieldname="access_token")
+        remove_encrypted_password("Salesforce Connection", doc.name, fieldname="refresh_token")
         frappe.db.commit()
-

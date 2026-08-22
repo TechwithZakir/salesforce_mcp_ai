@@ -18,6 +18,7 @@ def get_connection_status():
     connection = frappe.get_doc("Salesforce Connection", name) if name else None
     return {
         "enabled": bool(settings.enabled),
+        "has_connection": bool(connection),
         "connected": bool(connection and connection.connected),
         "salesforce_username": connection.salesforce_username if connection else None,
         "instance_url": connection.salesforce_instance_url if connection else None,
@@ -68,4 +69,6 @@ def disconnect_salesforce():
     if name:
         doc = frappe.get_doc("Salesforce Connection", name)
         SalesforceService._disconnect(doc)
-    return {"connected": False}
+        frappe.delete_doc("Salesforce Connection", name, ignore_permissions=True)
+        frappe.db.commit()
+    return {"connected": False, "has_connection": False}

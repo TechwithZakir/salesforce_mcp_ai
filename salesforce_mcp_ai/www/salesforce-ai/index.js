@@ -4,6 +4,7 @@
   const csrfToken = document.querySelector('meta[name="frappe-csrf-token"]')?.content || "";
   if (window.frappe && csrfToken) frappe.csrf_token = csrfToken;
   let connected = false;
+  let hasConnection = false;
   let pendingConfirmation = null;
 
   function escapeHtml(value) {
@@ -26,10 +27,10 @@
   async function loadStatus() {
     try {
       const status = await call("salesforce_mcp_ai.api.auth.get_connection_status");
-      connected = status.connected; $("connection-badge").textContent = status.connected ? "● Salesforce Connected" : "● Salesforce Disconnected";
+      connected = status.connected; hasConnection = status.has_connection; $("connection-badge").textContent = status.connected ? "● Salesforce Connected" : "● Salesforce Disconnected";
       $("connection-badge").className = `sf-badge ${status.connected ? "connected" : "disconnected"}`;
       $("connection-detail").textContent = status.connected ? (status.salesforce_username || status.instance_url || "Your Salesforce account is connected.") : "Connect your account using OAuth 2.0 with PKCE.";
-      $("mode").textContent = status.mode; $("provider").textContent = `${status.ai_provider} · ${status.ai_model || "default model"}`; $("connection-button").textContent = status.connected ? "Disconnect Salesforce" : "Connect Salesforce";
+      $("mode").textContent = status.mode; $("provider").textContent = `${status.ai_provider} · ${status.ai_model || "default model"}`; $("connection-button").textContent = status.connected ? "Disconnect Salesforce" : (status.has_connection ? "Reset Salesforce Connection" : "Connect Salesforce");
       if (status.connected) loadTools(); else $("tool-list").innerHTML = '<span class="muted">Connect to discover tools.</span>';
     } catch (error) { notice(errorText(error), true); }
   }
@@ -66,7 +67,7 @@
     catch (error) { notice(errorText(error), true); } finally { setBusy(false); }
   }
   async function cancelAction() { if (pendingConfirmation) await call("salesforce_mcp_ai.api.agent.cancel_salesforce_action", { confirmation_id: pendingConfirmation }); pendingConfirmation = null; $("confirmation").hidden = true; addMessage("assistant", "The proposed Salesforce action was cancelled."); }
-  $("connection-button").addEventListener("click", async () => { try { if (connected) { await call("salesforce_mcp_ai.api.auth.disconnect_salesforce"); await loadStatus(); } else { const result = await call("salesforce_mcp_ai.api.auth.start_salesforce_oauth"); window.location.assign(result.authorization_url); } } catch (error) { notice(errorText(error), true); } });
+  $("connection-button").addEventListener("click", async () => { try { if (connected || hasConnection) { await call("salesforce_mcp_ai.api.auth.disconnect_salesforce"); notice("The saved Salesforce connection was removed. You can connect again."); await loadStatus(); } else { const result = await call("salesforce_mcp_ai.api.auth.start_salesforce_oauth"); window.location.assign(result.authorization_url); } } catch (error) { notice(errorText(error), true); } });
   $("refresh-tools").addEventListener("click", loadTools);
   $("ask-form").addEventListener("submit", (event) => { event.preventDefault(); const message = $("message").value.trim(); if (message) { $("message").value = ""; ask(message); } });
   $("suggestions").addEventListener("click", (event) => { if (event.target.tagName === "BUTTON") { $("message").value = event.target.textContent; ask(event.target.textContent); } });

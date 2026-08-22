@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 import frappe
 import httpx
 from frappe.utils import add_to_date, get_datetime, now_datetime
+from frappe.utils.password import set_encrypted_password
 
 from salesforce_mcp_ai.utils.pkce import generate_code_challenge, generate_code_verifier, generate_state
 from salesforce_mcp_ai.utils.security import validate_https_url
@@ -110,9 +111,13 @@ class SalesforceOAuthService:
         doc.token_issued_at = issued
         doc.token_expiry = issued + timedelta(hours=2)
         doc.last_connected_on = now_datetime()
-        doc.set_password("access_token", token["access_token"])
-        if token.get("refresh_token"):
-            doc.set_password("refresh_token", token["refresh_token"])
         doc.flags.ignore_permissions = True
         doc.save()
+        set_encrypted_password(
+            "Salesforce Connection", doc.name, token["access_token"], fieldname="access_token"
+        )
+        if token.get("refresh_token"):
+            set_encrypted_password(
+                "Salesforce Connection", doc.name, token["refresh_token"], fieldname="refresh_token"
+            )
         frappe.db.commit()
