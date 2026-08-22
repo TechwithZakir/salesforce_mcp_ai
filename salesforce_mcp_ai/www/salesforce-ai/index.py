@@ -7,5 +7,5 @@ def get_context(context):
         raise frappe.Redirect
     context.no_cache = 1
     context.title = "Salesforce Headless MCP AI"
+    context.csrf_token = frappe.session.data.csrf_token
     return context
-

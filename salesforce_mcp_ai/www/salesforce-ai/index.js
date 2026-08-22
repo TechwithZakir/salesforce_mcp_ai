@@ -1,6 +1,8 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
+  const csrfToken = document.querySelector('meta[name="frappe-csrf-token"]')?.content || "";
+  if (window.frappe && csrfToken) frappe.csrf_token = csrfToken;
   let connected = false;
   let pendingConfirmation = null;
 
@@ -8,7 +10,11 @@
     const node = document.createElement("div"); node.textContent = value == null ? "" : String(value); return node.innerHTML;
   }
   function call(method, args = {}) {
-    return frappe.call({ method, args }).then((response) => response.message);
+    return frappe.call({
+      method,
+      args,
+      headers: csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {},
+    }).then((response) => response.message);
   }
   function notice(text, isError = false) {
     $("notice").textContent = text; $("notice").className = `sf-notice${isError ? " error" : ""}`; $("notice").hidden = false;
