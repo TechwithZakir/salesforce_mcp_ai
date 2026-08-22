@@ -1,6 +1,6 @@
 {
  "doctype":"DocType","name":"Salesforce MCP Settings","module":"Salesforce MCP AI","issingle":1,"istable":0,"track_changes":1,"sort_field":"modified","sort_order":"DESC",
- "field_order":["enabled","openai_section","ai_provider","openai_api_key","openai_model","temperature","max_tokens","provider_endpoints_section","local_llm_base_url","azure_openai_endpoint","azure_openai_deployment","azure_openai_api_version","salesforce_section","salesforce_login_url","salesforce_mcp_url","external_client_app_consumer_key","external_client_app_client_secret","safety_section","allow_write_operations","require_write_confirmation","enable_mcp_trace","enable_audit_logging","maximum_mcp_tool_calls","request_timeout"],
+ "field_order":["enabled","openai_section","ai_provider","openai_api_key","openai_model","temperature","max_tokens","provider_endpoints_section","local_llm_base_url","azure_openai_endpoint","azure_openai_deployment","azure_openai_api_version","salesforce_section","salesforce_login_url","salesforce_mcp_url","external_client_app_consumer_key","external_client_app_client_secret","safety_section","allow_write_operations","require_write_confirmation","enable_mcp_trace","show_object_definitions","enable_debug_panel","enable_audit_logging","maximum_mcp_tool_calls","request_timeout"],
  "fields":[
   {"fieldname":"enabled","label":"Enabled","fieldtype":"Check","default":"1"},
   {"fieldname":"openai_section","label":"AI Provider","fieldtype":"Section Break"},
@@ -23,6 +23,8 @@
   {"fieldname":"allow_write_operations","label":"Allow Write Operations","fieldtype":"Check","default":"0"},
   {"fieldname":"require_write_confirmation","label":"Require Write Confirmation","fieldtype":"Check","default":"1","depends_on":"allow_write_operations"},
   {"fieldname":"enable_mcp_trace","label":"Enable MCP Trace","fieldtype":"Check","default":"1"},
+  {"fieldname":"show_object_definitions","label":"Show Object Definitions","fieldtype":"Check","default":"0","description":"Show Salesforce field schemas, picklists, reference metadata, and object-definition exports in AI responses."},
+  {"fieldname":"enable_debug_panel","label":"Enable Debug Panel","fieldtype":"Check","default":"0","description":"Show sanitized browser, LLM, and MCP lifecycle diagnostics below the chat."},
   {"fieldname":"enable_audit_logging","label":"Enable Audit Logging","fieldtype":"Check","default":"1"},
   {"fieldname":"maximum_mcp_tool_calls","label":"Maximum MCP Tool Calls","fieldtype":"Int","default":"6","reqd":1},
   {"fieldname":"request_timeout","label":"Request Timeout","fieldtype":"Int","default":"60","reqd":1}

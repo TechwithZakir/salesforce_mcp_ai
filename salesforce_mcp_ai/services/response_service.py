@@ -8,14 +8,21 @@ MAX_TABLE_ROWS = 500
 MAX_COLUMNS = 20
 
 
-def build_presentation(answer: str, tool_results: list[dict]) -> dict:
+def build_presentation(
+    answer: str, tool_results: list[dict], *, include_object_definitions: bool = False
+) -> dict:
     """Create a bounded table/chart contract from structured MCP results."""
     candidates: list[list[dict]] = []
     for result in tool_results:
         payloads = _result_payloads(result)
         for payload in payloads:
             _find_record_lists(payload, candidates)
-    records = max(candidates, key=len, default=[])
+    record_candidates = [records for records in candidates if not _looks_like_object_definition(records)]
+    definition_candidates = [records for records in candidates if _looks_like_object_definition(records)]
+    # Salesforce schema responses often contain more rows than the actual query result.
+    # Never let those field definitions become the source for record KPIs or charts.
+    eligible_candidates = record_candidates or (definition_candidates if include_object_definitions else [])
+    records = max(eligible_candidates, key=len, default=[])
     if not records:
         return {"metrics": [], "table": None, "charts": []}
     rows = records[:MAX_TABLE_ROWS]
@@ -49,6 +56,14 @@ def build_presentation(answer: str, tool_results: list[dict]) -> dict:
         "table": {"columns": columns, "rows": normalized_rows, "total_rows": len(records)},
         "charts": charts,
     }
+
+
+def _looks_like_object_definition(records: list[dict]) -> bool:
+    if not records:
+        return False
+    schema_keys = {"label", "name", "type", "length", "required", "picklistValues", "referenceTo"}
+    sample_keys = set().union(*(set(record) for record in records[:5]))
+    return len(schema_keys.intersection(sample_keys)) >= 5
 
 
 def _result_payloads(result: dict) -> list[Any]:

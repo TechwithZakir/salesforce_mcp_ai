@@ -57,7 +57,13 @@ class OpenAIAgentService:
                         "Headless 360 under MCP Servers, verify API v67.0 or later, and ensure the "
                         "External Client App includes the mcp_api scope. Then reconnect Salesforce."
                     )
-                instructions = f"{SYSTEM_INSTRUCTIONS}\n\n{mcp.agent_instructions()}"
+                visibility_instruction = (
+                    "Object definitions may be shown when they are relevant to the user's request."
+                    if self.settings.show_object_definitions
+                    else "Use object definitions internally when needed, but do not include field schemas, "
+                    "picklist metadata, reference metadata, or raw object definitions in the final answer."
+                )
+                instructions = f"{SYSTEM_INSTRUCTIONS}\n{visibility_instruction}\n\n{mcp.agent_instructions()}"
                 session = create_llm_session(self.settings, instructions, mcp_tools)
                 provider = self.settings.ai_provider or "OpenAI"
                 model = (
@@ -133,7 +139,11 @@ class OpenAIAgentService:
             self._write_log(session_id, user_message, "", started, started_perf, status, trace, error_message)
             raise
         self._write_log(session_id, user_message, answer, started, started_perf, status, trace, error_message)
-        presentation = build_presentation(answer, tool_results)
+        presentation = build_presentation(
+            answer,
+            tool_results,
+            include_object_definitions=bool(self.settings.show_object_definitions),
+        )
         export_id = create_export(self.user, answer, presentation)
         llm_debug.append(
             {

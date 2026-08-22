@@ -2,6 +2,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const csrfToken = document.querySelector('meta[name="frappe-csrf-token"]')?.content || "";
+  const debugEnabled = document.querySelector('meta[name="salesforce-debug-enabled"]')?.content === "1";
   if (window.frappe && csrfToken) frappe.csrf_token = csrfToken;
   let connected = false;
   let hasConnection = false;
@@ -29,6 +30,7 @@
       .slice(0, 500);
   }
   function debugStep(message, status = "info", detail = "") {
+    if (!debugEnabled) return;
     const entry = { time: new Date().toLocaleTimeString(), status, message: sanitizeDebug(message), detail: sanitizeDebug(detail) };
     debugEntries.push(entry);
     if (debugEntries.length > 100) debugEntries.shift();
@@ -178,8 +180,8 @@
   async function cancelAction() { if (agentBusy) return; if (pendingConfirmation) await call("salesforce_mcp_ai.api.agent.cancel_salesforce_action", { confirmation_id: pendingConfirmation }); pendingConfirmation = null; $("confirmation").hidden = true; debugStep("Proposed write action cancelled", "info"); addMessage("assistant", "The proposed Salesforce action was cancelled."); }
   $("connection-button").addEventListener("click", async () => { try { if (connected || hasConnection) { await call("salesforce_mcp_ai.api.auth.disconnect_salesforce"); notice("The saved Salesforce connection was removed. You can connect again."); await loadStatus(); } else { const result = await call("salesforce_mcp_ai.api.auth.start_salesforce_oauth"); window.location.assign(result.authorization_url); } } catch (error) { notice(errorText(error), true); } });
   $("refresh-tools").addEventListener("click", loadTools);
-  $("clear-debug").addEventListener("click", () => { debugEntries.length = 0; $("debug-steps").innerHTML = ""; debugStep("Debug log cleared", "info"); });
-  $("copy-debug").addEventListener("click", async () => { const text = debugEntries.map((item) => `[${item.time}] ${item.status.toUpperCase()} ${item.message}${item.detail ? ` — ${item.detail}` : ""}`).join("\n"); try { await navigator.clipboard.writeText(text); debugStep("Debug log copied", "success"); } catch (_) { debugStep("Could not copy debug log", "error", "Clipboard permission denied"); } });
+  $("clear-debug")?.addEventListener("click", () => { debugEntries.length = 0; $("debug-steps").innerHTML = ""; debugStep("Debug log cleared", "info"); });
+  $("copy-debug")?.addEventListener("click", async () => { const text = debugEntries.map((item) => `[${item.time}] ${item.status.toUpperCase()} ${item.message}${item.detail ? ` — ${item.detail}` : ""}`).join("\n"); try { await navigator.clipboard.writeText(text); debugStep("Debug log copied", "success"); } catch (_) { debugStep("Could not copy debug log", "error", "Clipboard permission denied"); } });
   $("ask-form").addEventListener("submit", (event) => { event.preventDefault(); const message = $("message").value.trim(); if (message) { $("message").value = ""; ask(message); } });
   $("suggestions").addEventListener("click", (event) => { if (event.target.tagName === "BUTTON") { $("message").value = event.target.textContent; ask(event.target.textContent); } });
   debugStep("Salesforce MCP AI page loaded", "success", csrfToken ? "CSRF token available" : "CSRF token missing");

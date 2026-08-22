@@ -1,6 +1,6 @@
 {% extends "templates/web.html" %}
 {% block title %}Salesforce Headless MCP AI{% endblock %}
-{% block head_include %}<meta name="frappe-csrf-token" content="{{ csrf_token | e }}"><link rel="stylesheet" href="/salesforce-ai/index.css">{% endblock %}
+{% block head_include %}<meta name="frappe-csrf-token" content="{{ csrf_token | e }}"><meta name="salesforce-debug-enabled" content="{{ 1 if debug_panel_enabled else 0 }}"><link rel="stylesheet" href="/salesforce-ai/index.css">{% endblock %}
 {% block page_content %}
 <div class="sf-app">
   <header class="sf-hero">
@@ -39,7 +39,7 @@
       </form>
     </main>
   </div>
-  <section class="sf-card debug-panel">
+  {% if debug_panel_enabled %}<section class="sf-card debug-panel">
     <div class="section-title">
       <div><h2>Debug Steps</h2><p>Sanitized activity from this browser session. Secrets and request payloads are never displayed.</p></div>
       <div class="debug-actions"><button id="copy-debug" class="link-button" type="button">Copy</button><button id="clear-debug" class="link-button" type="button">Clear</button></div>
@@ -48,7 +48,7 @@
       <summary>Request and MCP activity</summary>
       <ol id="debug-steps" class="debug-steps"></ol>
     </details>
-  </section>
+  </section>{% endif %}
 </div>
 {% endblock %}
 {% block script %}<script src="/salesforce-ai/index.js"></script>{% endblock %}
