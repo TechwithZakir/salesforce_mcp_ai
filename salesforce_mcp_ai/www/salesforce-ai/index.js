@@ -6,6 +6,7 @@
   let connected = false;
   let hasConnection = false;
   let pendingConfirmation = null;
+  let agentBusy = false;
   const debugEntries = [];
 
   const methodLabels = {
@@ -41,6 +42,41 @@
   }
   function appendLLMDebug(entries = []) {
     entries.forEach((item) => debugStep(`LLM: ${item.step}`, item.status || "info", item.detail || ""));
+  }
+  function startWaiting(label) {
+    const empty = $("messages").querySelector(".empty-state"); if (empty) empty.remove();
+    const started = performance.now();
+    const wrapper = document.createElement("div");
+    wrapper.className = "message assistant waiting-message";
+    wrapper.innerHTML = `<div class="bubble waiting-bubble"><span class="waiting-spinner" aria-hidden="true"></span><span><strong>${escapeHtml(label)} is working</strong><small class="waiting-status">Waiting for the server response · 0s</small></span></div>`;
+    $("messages").appendChild(wrapper);
+    wrapper.scrollIntoView({ behavior: "smooth", block: "end" });
+    debugStep(`${label} started`, "pending", "Client waiting event");
+    let lastHeartbeat = 0;
+    const timer = window.setInterval(() => {
+      const elapsed = Math.floor((performance.now() - started) / 1000);
+      const stages = [
+        "Waiting for the server response",
+        "The request is still running",
+        "Waiting for Salesforce MCP and the AI provider",
+        "Processing may take longer for multi-tool requests",
+      ];
+      const stage = stages[Math.min(Math.floor(elapsed / 10), stages.length - 1)];
+      const status = wrapper.querySelector(".waiting-status");
+      if (status) status.textContent = `${stage} · ${elapsed}s`;
+      if (elapsed >= 5 && elapsed - lastHeartbeat >= 5) {
+        lastHeartbeat = elapsed;
+        debugStep(`${label} still running`, "pending", `${elapsed}s elapsed · client heartbeat`);
+      }
+    }, 1000);
+    return { wrapper, timer, started, label };
+  }
+  function stopWaiting(waiting, status = "success") {
+    if (!waiting) return;
+    window.clearInterval(waiting.timer);
+    waiting.wrapper.remove();
+    const elapsed = Math.round(performance.now() - waiting.started);
+    debugStep(`${waiting.label} finished`, status, `${elapsed}ms elapsed`);
   }
   function safeMarkdown(value) {
     return escapeHtml(value)
@@ -125,20 +161,21 @@
     $("confirmation").innerHTML = `<strong>Proposed Salesforce Action</strong><p>The AI requested <b>${escapeHtml(confirmation.tool)}</b>. Confirm to execute once.</p><pre>${escapeHtml(JSON.stringify(confirmation.arguments, null, 2))}</pre><button id="confirm-action" class="sf-button" type="button">Confirm & Execute</button><button id="cancel-action" class="sf-button secondary" type="button">Cancel</button>`;
     $("confirm-action").onclick = confirmAction; $("cancel-action").onclick = cancelAction;
   }
-  function setBusy(value) { $("busy").hidden = !value; $("ask-form").querySelector("button").disabled = value; $("message").disabled = value; }
+  function setBusy(value) { agentBusy = value; $("busy").hidden = !value; $("ask-form").querySelector("button").disabled = value; $("message").disabled = value; $("suggestions").querySelectorAll("button").forEach((button) => { button.disabled = value; }); $("confirmation").querySelectorAll("button").forEach((button) => { button.disabled = value; }); }
   async function ask(message) {
+    if (agentBusy) return;
     if (!connected) return notice("Connect Salesforce before asking a question.", true);
-    addMessage("user", message); setBusy(true);
+    addMessage("user", message); setBusy(true); const waiting = startWaiting("AI agent"); let waitingStatus = "success";
     try { const result = await call("salesforce_mcp_ai.api.agent.ask_salesforce", { message }); appendLLMDebug(result.debug); appendTraceDebug(result.trace); if (result.presentation?.table) debugStep("Structured analytics rendered", "success", `${result.presentation.table.total_rows} row(s) · ${result.presentation.charts.length} chart(s)`); addMessage("assistant", result.answer, result.trace || [], result.presentation, result.export_id); if (result.confirmation) { debugStep("Write action awaiting confirmation", "pending"); showConfirmation(result.confirmation); } }
-    catch (error) { addMessage("assistant", errorText(error)); }
-    finally { setBusy(false); }
+    catch (error) { waitingStatus = "error"; addMessage("assistant", errorText(error)); }
+    finally { stopWaiting(waiting, waitingStatus); setBusy(false); }
   }
   async function confirmAction() {
-    if (!pendingConfirmation) return; setBusy(true);
+    if (!pendingConfirmation || agentBusy) return; setBusy(true); const waiting = startWaiting("Confirmed Salesforce action"); let waitingStatus = "success";
     try { const result = await call("salesforce_mcp_ai.api.agent.confirm_salesforce_action", { confirmation_id: pendingConfirmation }); appendTraceDebug(result.trace); addMessage("assistant", result.answer, result.trace || []); $("confirmation").hidden = true; pendingConfirmation = null; }
-    catch (error) { notice(errorText(error), true); } finally { setBusy(false); }
+    catch (error) { waitingStatus = "error"; notice(errorText(error), true); } finally { stopWaiting(waiting, waitingStatus); setBusy(false); }
   }
-  async function cancelAction() { if (pendingConfirmation) await call("salesforce_mcp_ai.api.agent.cancel_salesforce_action", { confirmation_id: pendingConfirmation }); pendingConfirmation = null; $("confirmation").hidden = true; debugStep("Proposed write action cancelled", "info"); addMessage("assistant", "The proposed Salesforce action was cancelled."); }
+  async function cancelAction() { if (agentBusy) return; if (pendingConfirmation) await call("salesforce_mcp_ai.api.agent.cancel_salesforce_action", { confirmation_id: pendingConfirmation }); pendingConfirmation = null; $("confirmation").hidden = true; debugStep("Proposed write action cancelled", "info"); addMessage("assistant", "The proposed Salesforce action was cancelled."); }
   $("connection-button").addEventListener("click", async () => { try { if (connected || hasConnection) { await call("salesforce_mcp_ai.api.auth.disconnect_salesforce"); notice("The saved Salesforce connection was removed. You can connect again."); await loadStatus(); } else { const result = await call("salesforce_mcp_ai.api.auth.start_salesforce_oauth"); window.location.assign(result.authorization_url); } } catch (error) { notice(errorText(error), true); } });
   $("refresh-tools").addEventListener("click", loadTools);
   $("clear-debug").addEventListener("click", () => { debugEntries.length = 0; $("debug-steps").innerHTML = ""; debugStep("Debug log cleared", "info"); });
