@@ -107,11 +107,16 @@ class OpenAICompatibleSession(BaseLLMSession):
         request: dict[str, Any] = {
             "model": self.model,
             "messages": self.messages,
-            "temperature": self.temperature,
         }
+        if self.provider == "Local LLM (OpenAI-compatible)" or not self.model.lower().startswith("gpt-5"):
+            request["temperature"] = self.temperature
         if tools:
             request["tools"] = tools
             request["tool_choice"] = "auto"
+            if self.provider in {"OpenAI", "Azure OpenAI"}:
+                # GPT-5 reasoning is not compatible with function tools on
+                # /v1/chat/completions. Explicitly disable it for this adapter.
+                request["reasoning_effort"] = "none"
         if self.provider == "Local LLM (OpenAI-compatible)":
             request["max_tokens"] = self.max_tokens
         else:
