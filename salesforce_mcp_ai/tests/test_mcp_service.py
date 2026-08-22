@@ -43,11 +43,29 @@ class TestMCPToolSafety(FrappeTestCase):
                 sobject_server=True,
             )
         )
+        self.assertFalse(
+            tool_is_read_only(
+                {"name": "futureMutation", "annotations": {"readOnlyHint": False}},
+                sobject_server=True,
+            )
+        )
 
     def test_sobject_server_detection(self):
         self.assertTrue(
             is_sobject_server("https://api.salesforce.com/platform/mcp/v1/platform/sobject-all")
         )
+
+    def test_sobject_mutation_is_classified_as_write(self):
+        service = object.__new__(SalesforceMCPService)
+        service.sobject_server = True
+        service._tool_write_map = {
+            "soqlQuery": False,
+            "createSobjectRecord": True,
+            "deleteSobjectRecord": True,
+        }
+        self.assertFalse(service.is_write_tool("soqlQuery"))
+        self.assertTrue(service.is_write_tool("createSobjectRecord"))
+        self.assertTrue(service.is_write_tool("deleteSobjectRecord"))
 
     def test_call_tool_blocks_write_in_python(self):
         service = object.__new__(SalesforceMCPService)

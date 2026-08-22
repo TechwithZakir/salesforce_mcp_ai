@@ -42,6 +42,33 @@
   function appendLLMDebug(entries = []) {
     entries.forEach((item) => debugStep(`LLM: ${item.step}`, item.status || "info", item.detail || ""));
   }
+  function safeMarkdown(value) {
+    return escapeHtml(value)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/^### (.+)$/gm, "<h4>$1</h4>")
+      .replace(/^## (.+)$/gm, "<h3>$1</h3>")
+      .replace(/^# (.+)$/gm, "<h2>$1</h2>")
+      .replace(/\n/g, "<br>");
+  }
+  function renderPresentation(presentation, exportId) {
+    if (!presentation) return "";
+    const metrics = presentation.metrics || [];
+    const table = presentation.table;
+    const charts = presentation.charts || [];
+    let html = metrics.length ? `<div class="metric-grid">${metrics.map((metric) => `<div class="metric-card"><strong>${escapeHtml(metric.value)}</strong><span>${escapeHtml(metric.label)}</span></div>`).join("")}</div>` : "";
+    charts.forEach((chart) => {
+      const maximum = Math.max(...chart.values, 1);
+      html += `<section class="response-chart"><h4>${escapeHtml(chart.title)}</h4>${chart.labels.map((label, index) => `<div class="chart-row"><span>${escapeHtml(label)}</span><div class="chart-track"><i style="width:${Math.max(4, (Number(chart.values[index]) / maximum) * 100)}%"></i></div><b>${Number(chart.values[index])}</b></div>`).join("")}</section>`;
+    });
+    if (table) {
+      html += `<div class="response-table-wrap"><table class="response-table"><thead><tr>${table.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("")}</tr></thead><tbody>${table.rows.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    }
+    if (exportId) {
+      const base = `/api/method/salesforce_mcp_ai.api.exports.download_response?export_id=${encodeURIComponent(exportId)}&format=`;
+      html += `<div class="export-actions"><button class="sf-button export-button" data-export-url="${base}pdf" type="button">Export PDF</button>${table ? `<button class="sf-button secondary export-button" data-export-url="${base}csv" type="button">Export CSV</button>` : ""}</div>`;
+    }
+    return html ? `<div class="response-presentation">${html}</div>` : "";
+  }
   function call(method, args = {}) {
     const label = methodLabels[method] || "Frappe API request";
     const started = performance.now();
@@ -84,12 +111,14 @@
       $("tool-list").innerHTML = tools.length ? tools.map((tool) => `<span class="tool-pill" title="${escapeHtml(tool.description)}">${escapeHtml(tool.name)}</span>`).join("") : '<span class="muted">No allowed tools found.</span>';
     } catch (error) { $("tool-list").innerHTML = `<span class="error">${escapeHtml(errorText(error))}</span>`; }
   }
-  function addMessage(role, text, trace = []) {
+  function addMessage(role, text, trace = [], presentation = null, exportId = null) {
     const empty = $("messages").querySelector(".empty-state"); if (empty) empty.remove();
     const wrapper = document.createElement("div"); wrapper.className = `message ${role}`;
     let traceHtml = "";
     if (trace.length) traceHtml = `<details class="trace"><summary>MCP Execution Trace (${trace.length})</summary>${trace.map((item) => `<div class="trace-row ${item.status === "Success" ? "ok" : "error"}">${item.status === "Success" ? "✓" : "•"} ${escapeHtml(item.tool)} · ${escapeHtml(item.status)} · ${Number(item.duration || 0)}ms</div>`).join("")}</details>`;
-    wrapper.innerHTML = `<div class="bubble">${escapeHtml(text)}</div>${traceHtml}`; $("messages").appendChild(wrapper); wrapper.scrollIntoView({ behavior: "smooth", block: "end" });
+    wrapper.innerHTML = `<div class="bubble">${safeMarkdown(text)}</div>${renderPresentation(presentation, exportId)}${traceHtml}`; $("messages").appendChild(wrapper);
+    wrapper.querySelectorAll(".export-button").forEach((button) => button.addEventListener("click", () => { debugStep(`Export requested: ${button.textContent.replace("Export ", "")}`, "info"); window.open(button.dataset.exportUrl, "_blank"); }));
+    wrapper.scrollIntoView({ behavior: "smooth", block: "end" });
   }
   function showConfirmation(confirmation) {
     pendingConfirmation = confirmation.id; $("confirmation").hidden = false;
@@ -100,7 +129,7 @@
   async function ask(message) {
     if (!connected) return notice("Connect Salesforce before asking a question.", true);
     addMessage("user", message); setBusy(true);
-    try { const result = await call("salesforce_mcp_ai.api.agent.ask_salesforce", { message }); appendLLMDebug(result.debug); appendTraceDebug(result.trace); addMessage("assistant", result.answer, result.trace || []); if (result.confirmation) { debugStep("Write action awaiting confirmation", "pending"); showConfirmation(result.confirmation); } }
+    try { const result = await call("salesforce_mcp_ai.api.agent.ask_salesforce", { message }); appendLLMDebug(result.debug); appendTraceDebug(result.trace); if (result.presentation?.table) debugStep("Structured analytics rendered", "success", `${result.presentation.table.total_rows} row(s) · ${result.presentation.charts.length} chart(s)`); addMessage("assistant", result.answer, result.trace || [], result.presentation, result.export_id); if (result.confirmation) { debugStep("Write action awaiting confirmation", "pending"); showConfirmation(result.confirmation); } }
     catch (error) { addMessage("assistant", errorText(error)); }
     finally { setBusy(false); }
   }
