@@ -53,6 +53,8 @@ bench build --app salesforce_mcp_ai
 
 Assign `Salesforce MCP Manager` to administrators and `Salesforce MCP User` to workshop users. Open **Salesforce MCP Settings** as a manager and save the configuration, then visit `/salesforce-ai`.
 
+After upgrading an existing installation, run `bench --site yoursite.example migrate` and `bench --site yoursite.example clear-cache`. The public **Salesforce MCP AI** workspace then appears in Desk for users assigned `Salesforce MCP User`, `Salesforce MCP Manager`, or `System Manager`.
+
 ## Salesforce setup
 
 1. In Salesforce Setup, search for **MCP Servers**.

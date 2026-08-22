@@ -1,0 +1,42 @@
+{
+ "charts": [],
+ "content": "[{\"type\":\"header\",\"data\":{\"text\":\"Salesforce Headless MCP AI\",\"level\":3,\"col\":12}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Open AI Assistant\",\"col\":4}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"MCP Settings\",\"col\":4}},{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"Execution Logs\",\"col\":4}},{\"type\":\"header\",\"data\":{\"text\":\"Administration\",\"level\":4,\"col\":12}},{\"type\":\"card\",\"data\":{\"card_name\":\"Salesforce MCP\",\"col\":6}}]",
+ "creation": "2026-08-22 00:00:00.000000",
+ "custom_blocks": [],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "integration",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "Salesforce MCP AI",
+ "links": [
+  {"hidden":0,"is_query_report":0,"label":"Salesforce MCP","link_count":3,"onboard":0,"type":"Card Break"},
+  {"dependencies":"","hidden":0,"is_query_report":0,"label":"Settings","link_count":0,"link_to":"Salesforce MCP Settings","link_type":"DocType","onboard":0,"type":"Link"},
+  {"dependencies":"","hidden":0,"is_query_report":0,"label":"Connections","link_count":0,"link_to":"Salesforce Connection","link_type":"DocType","onboard":0,"type":"Link"},
+  {"dependencies":"","hidden":0,"is_query_report":0,"label":"Execution Logs","link_count":0,"link_to":"Salesforce MCP Log","link_type":"DocType","onboard":0,"type":"Link"}
+ ],
+ "modified": "2026-08-22 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Salesforce MCP AI",
+ "name": "Salesforce Headless MCP AI",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "restrict_to_domain": "",
+ "roles": [
+  {"role":"Salesforce MCP User"},
+  {"role":"Salesforce MCP Manager"},
+  {"role":"System Manager"}
+ ],
+ "sequence_id": 40,
+ "shortcuts": [
+  {"color":"Blue","label":"Open AI Assistant","type":"URL","url":"/salesforce-ai"},
+  {"color":"Orange","doc_view":"Form","label":"MCP Settings","link_to":"Salesforce MCP Settings","type":"DocType"},
+  {"color":"Green","doc_view":"List","label":"Execution Logs","link_to":"Salesforce MCP Log","type":"DocType"}
+ ],
+ "title": "Salesforce MCP AI"
+}
