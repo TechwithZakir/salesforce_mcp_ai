@@ -40,13 +40,34 @@ class OpenAIAgentService:
         started_perf = time.monotonic()
         session_id = str(uuid.uuid4())
         trace: list[dict] = []
+        llm_debug: list[dict] = []
         answer = ""
         status = "Success"
         error_message = ""
         try:
             with SalesforceMCPService(self.user) as mcp:
-                session = create_llm_session(self.settings, SYSTEM_INSTRUCTIONS, mcp.list_tools())
+                mcp_tools = mcp.list_tools()
+                if not mcp_tools:
+                    raise AgentError(
+                        "Salesforce MCP returned no allowed tools. In Salesforce Setup, activate "
+                        "Headless 360 under MCP Servers, verify API v67.0 or later, and ensure the "
+                        "External Client App includes the mcp_api scope. Then reconnect Salesforce."
+                    )
+                session = create_llm_session(self.settings, SYSTEM_INSTRUCTIONS, mcp_tools)
+                provider = self.settings.ai_provider or "OpenAI"
+                model = (
+                    self.settings.azure_openai_deployment
+                    if provider == "Azure OpenAI"
+                    else self.settings.openai_model
+                )
+                llm_debug.append(
+                    {"step": "LLM provider initialized", "status": "info", "detail": f"{provider} · {model}"}
+                )
+                llm_started = time.monotonic()
                 response = session.start(user_message)
+                llm_debug.append(
+                    self._llm_debug_response("Initial LLM response", response, llm_started)
+                )
                 max_calls = max(1, min(int(self.settings.maximum_mcp_tool_calls or 6), 20))
                 calls_used = 0
                 while True:
@@ -66,6 +87,7 @@ class OpenAIAgentService:
                             result = {
                                 "answer": answer,
                                 "trace": self._public_trace(trace),
+                                "debug": llm_debug,
                                 "confirmation": {
                                     "id": confirmation_id,
                                     "tool": call.name,
@@ -87,14 +109,32 @@ class OpenAIAgentService:
                             output = {"message": str(exc)}
                             is_error = True
                         outputs.append((call, output, is_error))
+                    llm_debug.append(
+                        {
+                            "step": "Sending MCP results to LLM",
+                            "status": "pending",
+                            "detail": f"{len(outputs)} tool result(s)",
+                        }
+                    )
+                    llm_started = time.monotonic()
                     response = session.continue_with(outputs)
+                    llm_debug.append(
+                        self._llm_debug_response("LLM continuation response", response, llm_started)
+                    )
         except Exception as exc:
             status = "Error"
             error_message = str(exc)
             self._write_log(session_id, user_message, "", started, started_perf, status, trace, error_message)
             raise
         self._write_log(session_id, user_message, answer, started, started_perf, status, trace, error_message)
-        return {"answer": answer, "trace": self._public_trace(trace)}
+        llm_debug.append(
+            {
+                "step": "LLM answer completed",
+                "status": "success",
+                "detail": f"{len(answer)} characters",
+            }
+        )
+        return {"answer": answer, "trace": self._public_trace(trace), "debug": llm_debug}
 
     def execute_confirmed_action(self, confirmation_id: str) -> dict:
         key = f"salesforce_mcp_confirmation:{confirmation_id}"
@@ -143,6 +183,15 @@ class OpenAIAgentService:
             "result": redact(result),
             "error": error,
         }
+
+    @staticmethod
+    def _llm_debug_response(step, response, started_perf) -> dict:
+        calls = response.tool_calls or []
+        tool_names = ", ".join(call.name for call in calls)
+        detail = f"{int((time.monotonic() - started_perf) * 1000)}ms · {len(calls)} tool call(s)"
+        if tool_names:
+            detail += f" · {tool_names}"
+        return {"step": step, "status": "success", "detail": detail}
 
     def _public_trace(self, trace: list[dict]) -> list[dict]:
         if not self.settings.enable_mcp_trace:

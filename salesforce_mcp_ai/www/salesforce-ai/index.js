@@ -39,6 +39,9 @@
   function appendTraceDebug(trace = []) {
     trace.forEach((item) => debugStep(`MCP tool: ${item.tool}`, item.status === "Success" ? "success" : "error", `${item.status} · ${Number(item.duration || 0)}ms`));
   }
+  function appendLLMDebug(entries = []) {
+    entries.forEach((item) => debugStep(`LLM: ${item.step}`, item.status || "info", item.detail || ""));
+  }
   function call(method, args = {}) {
     const label = methodLabels[method] || "Frappe API request";
     const started = performance.now();
@@ -97,7 +100,7 @@
   async function ask(message) {
     if (!connected) return notice("Connect Salesforce before asking a question.", true);
     addMessage("user", message); setBusy(true);
-    try { const result = await call("salesforce_mcp_ai.api.agent.ask_salesforce", { message }); appendTraceDebug(result.trace); addMessage("assistant", result.answer, result.trace || []); if (result.confirmation) { debugStep("Write action awaiting confirmation", "pending"); showConfirmation(result.confirmation); } }
+    try { const result = await call("salesforce_mcp_ai.api.agent.ask_salesforce", { message }); appendLLMDebug(result.debug); appendTraceDebug(result.trace); addMessage("assistant", result.answer, result.trace || []); if (result.confirmation) { debugStep("Write action awaiting confirmation", "pending"); showConfirmation(result.confirmation); } }
     catch (error) { addMessage("assistant", errorText(error)); }
     finally { setBusy(false); }
   }

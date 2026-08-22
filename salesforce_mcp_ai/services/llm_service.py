@@ -107,10 +107,11 @@ class OpenAICompatibleSession(BaseLLMSession):
         request: dict[str, Any] = {
             "model": self.model,
             "messages": self.messages,
-            "tools": tools,
-            "tool_choice": "auto",
             "temperature": self.temperature,
         }
+        if tools:
+            request["tools"] = tools
+            request["tool_choice"] = "auto"
         if self.provider == "Local LLM (OpenAI-compatible)":
             request["max_tokens"] = self.max_tokens
         else:
@@ -164,8 +165,9 @@ class ClaudeSession(BaseLLMSession):
             "messages": self.messages,
             "max_tokens": self.max_tokens,
             "temperature": self.temperature,
-            "tools": [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in self.tools],
         }
+        if self.tools:
+            payload["tools"] = [{"name": t["name"], "description": t["description"], "input_schema": t["parameters"]} for t in self.tools]
         try:
             response = httpx.post(
                 self.API_URL,
@@ -212,10 +214,11 @@ class GeminiSession(BaseLLMSession):
         payload = {
             "systemInstruction": {"parts": [{"text": self.instructions}]},
             "contents": self.contents,
-            "tools": [{"functionDeclarations": self.tools}],
-            "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
             "generationConfig": {"temperature": self.temperature, "maxOutputTokens": self.max_tokens},
         }
+        if self.tools:
+            payload["tools"] = [{"functionDeclarations": self.tools}]
+            payload["toolConfig"] = {"functionCallingConfig": {"mode": "AUTO"}}
         try:
             response = httpx.post(url, headers={"x-goog-api-key": self.api_key, "content-type": "application/json"}, json=payload, timeout=self.timeout)
             response.raise_for_status()
