@@ -39,6 +39,16 @@
       </form>
     </main>
   </div>
+  <section class="sf-card debug-panel">
+    <div class="section-title">
+      <div><h2>Debug Steps</h2><p>Sanitized activity from this browser session. Secrets and request payloads are never displayed.</p></div>
+      <div class="debug-actions"><button id="copy-debug" class="link-button" type="button">Copy</button><button id="clear-debug" class="link-button" type="button">Clear</button></div>
+    </div>
+    <details open>
+      <summary>Request and MCP activity</summary>
+      <ol id="debug-steps" class="debug-steps"></ol>
+    </details>
+  </section>
 </div>
 {% endblock %}
 {% block script %}<script src="/salesforce-ai/index.js"></script>{% endblock %}
