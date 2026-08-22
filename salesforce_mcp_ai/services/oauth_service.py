@@ -18,6 +18,18 @@ class SalesforceOAuthError(RuntimeError):
     pass
 
 
+def parse_salesforce_issued_at(value) -> datetime:
+    """Convert Salesforce epoch milliseconds to MariaDB-compatible naive UTC."""
+    if value in (None, ""):
+        return now_datetime()
+    try:
+        return get_datetime(
+            datetime.fromtimestamp(int(value) / 1000, tz=timezone.utc).replace(tzinfo=None)
+        )
+    except (TypeError, ValueError, OverflowError, OSError):
+        return now_datetime()
+
+
 class SalesforceOAuthService:
     def __init__(self):
         self.settings = frappe.get_single("Salesforce MCP Settings")
@@ -102,12 +114,7 @@ class SalesforceOAuthService:
         doc.salesforce_identity_url = token.get("id")
         doc.salesforce_user_id = (token.get("id") or "").rstrip("/").split("/")[-1] or None
         doc.connected = 1
-        issued = now_datetime()
-        if token.get("issued_at"):
-            try:
-                issued = get_datetime(datetime.fromtimestamp(int(token["issued_at"]) / 1000, tz=timezone.utc))
-            except (TypeError, ValueError):
-                pass
+        issued = parse_salesforce_issued_at(token.get("issued_at"))
         doc.token_issued_at = issued
         doc.token_expiry = issued + timedelta(hours=2)
         doc.last_connected_on = now_datetime()
