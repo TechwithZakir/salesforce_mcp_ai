@@ -1,11 +1,19 @@
 {
  "doctype":"DocType","name":"Salesforce MCP Settings","module":"Salesforce MCP AI","issingle":1,"istable":0,"track_changes":1,"sort_field":"modified","sort_order":"DESC",
- "field_order":["enabled","openai_section","openai_api_key","openai_model","salesforce_section","salesforce_login_url","salesforce_mcp_url","external_client_app_consumer_key","external_client_app_client_secret","safety_section","allow_write_operations","require_write_confirmation","enable_mcp_trace","enable_audit_logging","maximum_mcp_tool_calls","request_timeout"],
+ "field_order":["enabled","openai_section","ai_provider","openai_api_key","openai_model","temperature","max_tokens","provider_endpoints_section","local_llm_base_url","azure_openai_endpoint","azure_openai_deployment","azure_openai_api_version","salesforce_section","salesforce_login_url","salesforce_mcp_url","external_client_app_consumer_key","external_client_app_client_secret","safety_section","allow_write_operations","require_write_confirmation","enable_mcp_trace","enable_audit_logging","maximum_mcp_tool_calls","request_timeout"],
  "fields":[
   {"fieldname":"enabled","label":"Enabled","fieldtype":"Check","default":"1"},
-  {"fieldname":"openai_section","label":"OpenAI","fieldtype":"Section Break"},
-  {"fieldname":"openai_api_key","label":"OpenAI API Key","fieldtype":"Password","reqd":1},
-  {"fieldname":"openai_model","label":"OpenAI Model","fieldtype":"Data","default":"gpt-5.6","reqd":1},
+  {"fieldname":"openai_section","label":"AI Provider","fieldtype":"Section Break"},
+  {"fieldname":"ai_provider","label":"AI Provider","fieldtype":"Select","options":"OpenAI\nClaude\nGemini\nAzure OpenAI\nLocal LLM (OpenAI-compatible)","default":"OpenAI","reqd":1,"description":"Select the provider used for Salesforce tool calling and final responses."},
+  {"fieldname":"openai_api_key","label":"API Key","fieldtype":"Password","description":"Stored encrypted. Optional only for an unsecured local loopback LLM."},
+  {"fieldname":"openai_model","label":"Model","fieldtype":"Data","default":"gpt-5.6","description":"Provider model name. For Azure, the deployment below takes precedence."},
+  {"fieldname":"temperature","label":"Temperature","fieldtype":"Float","default":"0.2","description":"Randomness from 0.0 to 2.0."},
+  {"fieldname":"max_tokens","label":"Max Tokens","fieldtype":"Int","default":"4000","description":"Maximum tokens in each provider response."},
+  {"fieldname":"provider_endpoints_section","label":"Provider Endpoint","fieldtype":"Section Break"},
+  {"fieldname":"local_llm_base_url","label":"Local LLM Base URL","fieldtype":"Data","depends_on":"eval:doc.ai_provider=='Local LLM (OpenAI-compatible)'","mandatory_depends_on":"eval:doc.ai_provider=='Local LLM (OpenAI-compatible)'","description":"OpenAI-compatible base URL, for example http://127.0.0.1:11434/v1 or https://llm.example.com/v1."},
+  {"fieldname":"azure_openai_endpoint","label":"Azure OpenAI Endpoint","fieldtype":"Data","depends_on":"eval:doc.ai_provider=='Azure OpenAI'","mandatory_depends_on":"eval:doc.ai_provider=='Azure OpenAI'","description":"Resource endpoint, for example https://example.openai.azure.com."},
+  {"fieldname":"azure_openai_deployment","label":"Azure OpenAI Deployment","fieldtype":"Data","depends_on":"eval:doc.ai_provider=='Azure OpenAI'","mandatory_depends_on":"eval:doc.ai_provider=='Azure OpenAI'"},
+  {"fieldname":"azure_openai_api_version","label":"Azure API Version","fieldtype":"Data","default":"v1","depends_on":"eval:doc.ai_provider=='Azure OpenAI'","description":"Use v1 for the current Azure OpenAI v1 API."},
   {"fieldname":"salesforce_section","label":"Salesforce","fieldtype":"Section Break"},
   {"fieldname":"salesforce_login_url","label":"Salesforce Login URL","fieldtype":"Data","default":"https://login.salesforce.com","reqd":1},
   {"fieldname":"salesforce_mcp_url","label":"Salesforce MCP URL","fieldtype":"Data","default":"https://api.salesforce.com/platform/mcp/v1/platform/headless-360","reqd":1},
@@ -21,4 +29,3 @@
  ],
  "permissions":[{"role":"Salesforce MCP Manager","read":1,"write":1,"create":1,"delete":0,"export":0,"share":0}]
 }
-

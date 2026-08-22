@@ -1,6 +1,6 @@
 # Salesforce Headless MCP AI
 
-A production-oriented Frappe v15+ application that gives each authorized Frappe user a web AI assistant backed by OpenAI and Salesforce Hosted MCP. Salesforce OAuth tokens and the OpenAI key remain encrypted on the Frappe server; browser code calls only whitelisted Frappe methods.
+A production-oriented Frappe v15+ application that gives each authorized Frappe user a web AI assistant backed by a configurable AI provider and Salesforce Hosted MCP. Salesforce OAuth tokens and AI API keys remain encrypted on the Frappe server; browser code calls only whitelisted Frappe methods.
 
 > Salesforce Headless 360 MCP is currently a Salesforce Beta service. Validate availability, limits, and terms for your org before production use.
 
@@ -10,7 +10,7 @@ A production-oriented Frappe v15+ application that gives each authorized Frappe 
 Frappe browser page (/salesforce-ai)
         ↓ authenticated frappe.call
 Frappe Python services
-        ├── OpenAI Responses API (function calling)
+        ├── OpenAI / Claude / Gemini / Azure / local LLM (tool calling)
         └── Salesforce Hosted MCP (Streamable HTTP + OAuth bearer token)
                     ↓
               Salesforce org
@@ -78,7 +78,11 @@ Recommended production configuration:
 
 ```text
 Enabled:                         On
-OpenAI Model:                    gpt-5.6
+AI Provider:                     OpenAI
+API Key:                         (encrypted)
+Model:                           gpt-5.6
+Temperature:                     0.2
+Max Tokens:                      4000
 Salesforce Login URL:            https://login.salesforce.com
 Salesforce MCP URL:              https://api.salesforce.com/platform/mcp/v1/platform/headless-360
 Allow Write Operations:          Off
@@ -102,9 +106,26 @@ Salesforce MCP URL:   https://api.salesforce.com/platform/mcp/v1/sandbox/platfor
 
 Use a sandbox External Client App with the same callback and scopes.
 
-## OpenAI configuration
+## AI provider configuration
 
-Enter the API key and a Responses API model in **Salesforce MCP Settings**. The agent sends the user prompt, fixed safety instructions, and only the dynamically returned, policy-filtered MCP schemas. Tool results are returned as `function_call_output` items. The maximum is counted across individual calls, not merely iterations.
+Choose one provider in **Salesforce MCP Settings**:
+
+- **OpenAI**: enter an OpenAI API key and model.
+- **Claude**: enter an Anthropic API key and Claude model name.
+- **Gemini**: enter a Gemini API key and model name.
+- **Azure OpenAI**: enter the key, HTTPS resource endpoint, and deployment name. The current v1 endpoint is used.
+- **Local LLM (OpenAI-compatible)**: enter an OpenAI-compatible `/v1` base URL and model name. The key may be blank for an unsecured loopback server.
+
+Examples for local servers:
+
+```text
+Ollama:    http://127.0.0.1:11434/v1
+LM Studio: http://127.0.0.1:1234/v1
+LiteLLM:   https://llm.example.com/v1
+vLLM:      https://vllm.example.com/v1
+```
+
+The selected model must support tool/function calling. Local HTTP is accepted only for a loopback hostname or address; remote endpoints require HTTPS. The agent sends fixed safety instructions and only dynamically returned, policy-filtered MCP schemas. The maximum is counted across individual tool calls, not merely iterations.
 
 ## Security and production notes
 

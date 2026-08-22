@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-import json
 import time
 import uuid
-from typing import Any
 
 import frappe
 from frappe.utils import now_datetime
-from openai import OpenAI
 
-from salesforce_mcp_ai.services.mcp_service import MCPError, SalesforceMCPService
+from salesforce_mcp_ai.services.llm_service import create_llm_session
+from salesforce_mcp_ai.services.mcp_service import SalesforceMCPService
 from salesforce_mcp_ai.utils.security import redact, safe_json
 
 SYSTEM_INSTRUCTIONS = """You are a Salesforce assistant connected through Salesforce Headless 360 MCP.
@@ -28,35 +26,14 @@ def ensure_tool_call_budget(calls_used: int, maximum: int) -> None:
         raise AgentError(f"Maximum MCP tool calls reached ({maximum}).")
 
 
-def _openai_tools(mcp_tools: list[dict]) -> list[dict]:
-    result = []
-    for tool in mcp_tools:
-        schema = tool.get("inputSchema") or {"type": "object", "properties": {}}
-        result.append(
-            {
-                "type": "function",
-                "name": tool["name"],
-                "description": tool.get("description", "Salesforce MCP tool")[:1024],
-                "parameters": schema,
-                "strict": False,
-            }
-        )
-    return result
-
-
-def _function_calls(response) -> list:
-    return [item for item in (response.output or []) if getattr(item, "type", None) == "function_call"]
-
-
 class OpenAIAgentService:
     def __init__(self, user: str):
         self.user = user
         self.settings = frappe.get_single("Salesforce MCP Settings")
+        provider = self.settings.ai_provider or "OpenAI"
         api_key = self.settings.get_password("openai_api_key", raise_exception=False)
-        if not api_key:
-            raise AgentError("OpenAI is not configured. Ask a Salesforce MCP Manager to add an API key.")
-        timeout = max(5, min(int(self.settings.request_timeout or 60), 120))
-        self.client = OpenAI(api_key=api_key, timeout=timeout, max_retries=1)
+        if provider != "Local LLM (OpenAI-compatible)" and not api_key:
+            raise AgentError(f"{provider} is not configured. Ask a Salesforce MCP Manager to add an API key.")
 
     def run_agent(self, user_message: str) -> dict:
         started = now_datetime()
@@ -68,30 +45,20 @@ class OpenAIAgentService:
         error_message = ""
         try:
             with SalesforceMCPService(self.user) as mcp:
-                tools = _openai_tools(mcp.list_tools())
-                input_items: list[Any] = [{"role": "user", "content": user_message}]
-                response = self.client.responses.create(
-                    model=self.settings.openai_model,
-                    instructions=SYSTEM_INSTRUCTIONS,
-                    input=input_items,
-                    tools=tools,
-                    store=False,
-                )
+                session = create_llm_session(self.settings, SYSTEM_INSTRUCTIONS, mcp.list_tools())
+                response = session.start(user_message)
                 max_calls = max(1, min(int(self.settings.maximum_mcp_tool_calls or 6), 20))
                 calls_used = 0
                 while True:
-                    calls = _function_calls(response)
+                    calls = response.tool_calls
                     if not calls:
-                        answer = response.output_text or "Salesforce returned no answer."
+                        answer = response.text or "The AI provider returned no answer."
                         break
                     outputs = []
                     for call in calls:
                         calls_used += 1
                         ensure_tool_call_budget(calls_used, max_calls)
-                        try:
-                            arguments = json.loads(call.arguments or "{}")
-                        except json.JSONDecodeError as exc:
-                            raise AgentError(f"OpenAI returned invalid arguments for {call.name}.") from exc
+                        arguments = call.arguments
                         if call.name == "dispatch" and self.settings.require_write_confirmation:
                             confirmation_id = self._store_pending_action(call.name, arguments, user_message)
                             answer = "A Salesforce write action is ready. Review it and confirm before execution."
@@ -112,23 +79,15 @@ class OpenAIAgentService:
                             tool_result = mcp.call_tool(call.name, arguments)
                             duration = int((time.monotonic() - call_started) * 1000)
                             trace.append(self._trace(call.name, "Success", duration, arguments, tool_result))
-                            output = safe_json(tool_result, 30000)
+                            output = tool_result
+                            is_error = False
                         except Exception as exc:
                             duration = int((time.monotonic() - call_started) * 1000)
                             trace.append(self._trace(call.name, "Error", duration, arguments, {}, str(exc)))
-                            output = safe_json({"error": str(exc)})
-                        outputs.append(
-                            {"type": "function_call_output", "call_id": call.call_id, "output": output}
-                        )
-                    input_items.extend(response.output)
-                    input_items.extend(outputs)
-                    response = self.client.responses.create(
-                        model=self.settings.openai_model,
-                        instructions=SYSTEM_INSTRUCTIONS,
-                        input=input_items,
-                        tools=tools,
-                        store=False,
-                    )
+                            output = {"message": str(exc)}
+                            is_error = True
+                        outputs.append((call, output, is_error))
+                    response = session.continue_with(outputs)
         except Exception as exc:
             status = "Error"
             error_message = str(exc)

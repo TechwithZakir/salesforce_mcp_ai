@@ -22,6 +22,8 @@ def get_connection_status():
         "salesforce_username": connection.salesforce_username if connection else None,
         "instance_url": connection.salesforce_instance_url if connection else None,
         "mode": "Write with confirmation" if settings.allow_write_operations else "Read Only",
+        "ai_provider": settings.ai_provider or "OpenAI",
+        "ai_model": settings.azure_openai_deployment if settings.ai_provider == "Azure OpenAI" else settings.openai_model,
         "trace_enabled": bool(settings.enable_mcp_trace),
     }
 
@@ -67,4 +69,3 @@ def disconnect_salesforce():
         doc = frappe.get_doc("Salesforce Connection", name)
         SalesforceService._disconnect(doc)
     return {"connected": False}
-

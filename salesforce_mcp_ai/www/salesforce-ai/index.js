@@ -23,7 +23,7 @@
       connected = status.connected; $("connection-badge").textContent = status.connected ? "● Salesforce Connected" : "● Salesforce Disconnected";
       $("connection-badge").className = `sf-badge ${status.connected ? "connected" : "disconnected"}`;
       $("connection-detail").textContent = status.connected ? (status.salesforce_username || status.instance_url || "Your Salesforce account is connected.") : "Connect your account using OAuth 2.0 with PKCE.";
-      $("mode").textContent = status.mode; $("connection-button").textContent = status.connected ? "Disconnect Salesforce" : "Connect Salesforce";
+      $("mode").textContent = status.mode; $("provider").textContent = `${status.ai_provider} · ${status.ai_model || "default model"}`; $("connection-button").textContent = status.connected ? "Disconnect Salesforce" : "Connect Salesforce";
       if (status.connected) loadTools(); else $("tool-list").innerHTML = '<span class="muted">Connect to discover tools.</span>';
     } catch (error) { notice(errorText(error), true); }
   }
