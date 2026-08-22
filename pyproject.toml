@@ -1,0 +1,17 @@
+[project]
+name = "salesforce_mcp_ai"
+version = "0.1.0"
+description = "Salesforce Headless MCP AI for Frappe"
+requires-python = ">=3.10"
+dependencies = ["httpx>=0.27,<1", "openai>=1.99,<3"]
+
+[build-system]
+requires = ["flit_core>=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=15.0.0-dev"
+
+[tool.ruff]
+line-length = 100
+

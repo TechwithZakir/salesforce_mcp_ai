@@ -1,0 +1,44 @@
+{% extends "templates/web.html" %}
+{% block title %}Salesforce Headless MCP AI{% endblock %}
+{% block head_include %}<link rel="stylesheet" href="/salesforce-ai/index.css">{% endblock %}
+{% block page_content %}
+<div class="sf-app">
+  <header class="sf-hero">
+    <div><span class="sf-eyebrow">FRAPPE + OPENAI + SALESFORCE</span><h1>Salesforce Headless MCP AI</h1><p>Ask questions and take controlled action through Salesforce Hosted MCP.</p></div>
+    <span id="connection-badge" class="sf-badge disconnected">● Checking…</span>
+  </header>
+  <div id="notice" class="sf-notice" hidden></div>
+  <div class="sf-layout">
+    <aside class="sf-sidebar">
+      <section class="sf-card">
+        <h2>Salesforce Connection</h2>
+        <p id="connection-detail">Checking your connection…</p>
+        <p><span class="label">Mode</span> <strong id="mode">Read Only</strong></p>
+        <button id="connection-button" class="sf-button secondary" type="button">Connect Salesforce</button>
+      </section>
+      <section class="sf-card">
+        <div class="section-title"><h2>MCP Tools</h2><button id="refresh-tools" class="link-button" type="button">Refresh</button></div>
+        <div id="tool-list" class="tool-list"><span class="muted">Connect to discover tools.</span></div>
+      </section>
+      <section class="sf-card architecture">
+        <h2>Workshop Architecture</h2>
+        <div>Frappe Browser UI</div><i>↓</i><div>Frappe Python Backend</div><i>↓</i><div>OpenAI Agent + Salesforce MCP</div><i>↓</i><div>Salesforce CRM</div>
+      </section>
+    </aside>
+    <main class="sf-card sf-chat">
+      <div class="chat-heading"><div><h2>Ask Salesforce</h2><p>Answers use your Salesforce permissions and sharing rules.</p></div><span id="busy" class="busy" hidden>Working…</span></div>
+      <div class="suggestions" id="suggestions">
+        <button>Show my top five open opportunities.</button><button>Find accounts containing Acme.</button><button>Summarize Acme Corporation.</button><button>Show my open Salesforce Cases.</button><button>Which opportunities should I focus on today?</button><button>What Salesforce operations can you perform?</button>
+      </div>
+      <div id="messages" class="messages"><div class="empty-state"><strong>Ready for a Salesforce question</strong><span>Choose a suggestion or write your own prompt below.</span></div></div>
+      <div id="confirmation" class="confirmation" hidden></div>
+      <form id="ask-form" class="composer">
+        <textarea id="message" maxlength="8000" rows="3" placeholder="Ask about your Salesforce data…"></textarea>
+        <button class="sf-button" type="submit">Ask AI</button>
+      </form>
+    </main>
+  </div>
+</div>
+{% endblock %}
+{% block script %}<script src="/salesforce-ai/index.js"></script>{% endblock %}
+

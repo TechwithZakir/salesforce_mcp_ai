@@ -1,0 +1,14 @@
+{
+ "doctype":"DocType","name":"Salesforce MCP Tool Log","module":"Salesforce MCP AI","istable":1,
+ "field_order":["sequence","tool","arguments","result","status","duration","error"],
+ "fields":[
+  {"fieldname":"sequence","label":"Sequence","fieldtype":"Int","in_list_view":1},
+  {"fieldname":"tool","label":"Tool","fieldtype":"Data","in_list_view":1},
+  {"fieldname":"arguments","label":"Arguments","fieldtype":"Long Text"},
+  {"fieldname":"result","label":"Result","fieldtype":"Long Text"},
+  {"fieldname":"status","label":"Status","fieldtype":"Select","options":"Success\nError\nBlocked","in_list_view":1},
+  {"fieldname":"duration","label":"Duration (ms)","fieldtype":"Int","in_list_view":1},
+  {"fieldname":"error","label":"Error","fieldtype":"Small Text"}
+ ]
+}
+

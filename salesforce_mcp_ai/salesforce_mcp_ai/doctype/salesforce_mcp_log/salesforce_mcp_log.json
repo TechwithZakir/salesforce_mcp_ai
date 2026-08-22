@@ -1,0 +1,20 @@
+{
+ "doctype":"DocType","name":"Salesforce MCP Log","module":"Salesforce MCP AI","autoname":"hash","track_changes":0,"sort_field":"creation","sort_order":"DESC",
+ "field_order":["user","session_id","user_prompt","ai_response","started_at","completed_at","duration","status","tool_calls","error_message"],
+ "fields":[
+  {"fieldname":"user","label":"User","fieldtype":"Link","options":"User","reqd":1,"in_list_view":1},
+  {"fieldname":"session_id","label":"Session ID","fieldtype":"Data"},
+  {"fieldname":"user_prompt","label":"User Prompt","fieldtype":"Long Text"},
+  {"fieldname":"ai_response","label":"AI Response","fieldtype":"Long Text"},
+  {"fieldname":"started_at","label":"Started At","fieldtype":"Datetime"},
+  {"fieldname":"completed_at","label":"Completed At","fieldtype":"Datetime"},
+  {"fieldname":"duration","label":"Duration (ms)","fieldtype":"Int"},
+  {"fieldname":"status","label":"Status","fieldtype":"Select","options":"Success\nError\nBlocked","in_list_view":1},
+  {"fieldname":"tool_calls","label":"Tool Calls","fieldtype":"Table","options":"Salesforce MCP Tool Log"},
+  {"fieldname":"error_message","label":"Error Message","fieldtype":"Small Text"}
+ ],
+ "permissions":[
+  {"role":"Salesforce MCP User","read":1,"write":0,"create":0,"delete":0,"select":0},
+  {"role":"Salesforce MCP Manager","read":1,"write":0,"create":0,"delete":0,"select":0,"report":1,"export":1}
+ ]
+}

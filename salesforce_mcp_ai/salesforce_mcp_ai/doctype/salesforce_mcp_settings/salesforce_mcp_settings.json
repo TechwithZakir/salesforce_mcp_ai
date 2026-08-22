@@ -1,0 +1,24 @@
+{
+ "doctype":"DocType","name":"Salesforce MCP Settings","module":"Salesforce MCP AI","issingle":1,"istable":0,"track_changes":1,"sort_field":"modified","sort_order":"DESC",
+ "field_order":["enabled","openai_section","openai_api_key","openai_model","salesforce_section","salesforce_login_url","salesforce_mcp_url","external_client_app_consumer_key","external_client_app_client_secret","safety_section","allow_write_operations","require_write_confirmation","enable_mcp_trace","enable_audit_logging","maximum_mcp_tool_calls","request_timeout"],
+ "fields":[
+  {"fieldname":"enabled","label":"Enabled","fieldtype":"Check","default":"1"},
+  {"fieldname":"openai_section","label":"OpenAI","fieldtype":"Section Break"},
+  {"fieldname":"openai_api_key","label":"OpenAI API Key","fieldtype":"Password","reqd":1},
+  {"fieldname":"openai_model","label":"OpenAI Model","fieldtype":"Data","default":"gpt-5.6","reqd":1},
+  {"fieldname":"salesforce_section","label":"Salesforce","fieldtype":"Section Break"},
+  {"fieldname":"salesforce_login_url","label":"Salesforce Login URL","fieldtype":"Data","default":"https://login.salesforce.com","reqd":1},
+  {"fieldname":"salesforce_mcp_url","label":"Salesforce MCP URL","fieldtype":"Data","default":"https://api.salesforce.com/platform/mcp/v1/platform/headless-360","reqd":1},
+  {"fieldname":"external_client_app_consumer_key","label":"External Client App Consumer Key","fieldtype":"Data","reqd":1},
+  {"fieldname":"external_client_app_client_secret","label":"External Client App Client Secret","fieldtype":"Password"},
+  {"fieldname":"safety_section","label":"Safety and Logging","fieldtype":"Section Break"},
+  {"fieldname":"allow_write_operations","label":"Allow Write Operations","fieldtype":"Check","default":"0"},
+  {"fieldname":"require_write_confirmation","label":"Require Write Confirmation","fieldtype":"Check","default":"1","depends_on":"allow_write_operations"},
+  {"fieldname":"enable_mcp_trace","label":"Enable MCP Trace","fieldtype":"Check","default":"1"},
+  {"fieldname":"enable_audit_logging","label":"Enable Audit Logging","fieldtype":"Check","default":"1"},
+  {"fieldname":"maximum_mcp_tool_calls","label":"Maximum MCP Tool Calls","fieldtype":"Int","default":"6","reqd":1},
+  {"fieldname":"request_timeout","label":"Request Timeout","fieldtype":"Int","default":"60","reqd":1}
+ ],
+ "permissions":[{"role":"Salesforce MCP Manager","read":1,"write":1,"create":1,"delete":0,"export":0,"share":0}]
+}
+

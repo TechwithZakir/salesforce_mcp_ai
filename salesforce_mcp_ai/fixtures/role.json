@@ -1,0 +1,4 @@
+[
+  {"doctype":"Role","name":"Salesforce MCP User","role_name":"Salesforce MCP User","desk_access":1,"disabled":0},
+  {"doctype":"Role","name":"Salesforce MCP Manager","role_name":"Salesforce MCP Manager","desk_access":1,"disabled":0}
+]
