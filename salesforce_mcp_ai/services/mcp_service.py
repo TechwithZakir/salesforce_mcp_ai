@@ -12,15 +12,45 @@ from salesforce_mcp_ai.utils.security import validate_https_url
 PROTOCOL_VERSION = "2025-06-18"
 SAFE_TOOLS = {"discover", "describe", "dispatch_readonly"}
 WRITE_TOOL = "dispatch"
+SOBJECT_READ_TOOLS = {
+    "getobjectschema",
+    "soqlquery",
+    "find",
+    "getidentity",
+    "listrecentsobjectrecords",
+    "getrelatedrecords",
+}
 
 
 class MCPError(RuntimeError):
     pass
 
 
-def filter_tools(tools: list[dict], allow_write: bool) -> list[dict]:
-    allowed = SAFE_TOOLS | ({WRITE_TOOL} if allow_write else set())
-    return [tool for tool in tools if tool.get("name") in allowed]
+def _normalized_tool_name(name: str) -> str:
+    return "".join(character for character in (name or "").lower() if character.isalnum())
+
+
+def is_sobject_server(url: str) -> bool:
+    return "/platform/sobject-" in url.lower()
+
+
+def tool_is_read_only(tool: dict, *, sobject_server: bool = False) -> bool:
+    annotation = (tool.get("annotations") or {}).get("readOnlyHint")
+    if annotation is not None:
+        return bool(annotation)
+    name = tool.get("name", "")
+    if sobject_server:
+        return _normalized_tool_name(name) in SOBJECT_READ_TOOLS
+    return name in SAFE_TOOLS
+
+
+def filter_tools(tools: list[dict], allow_write: bool, *, sobject_server: bool = False) -> list[dict]:
+    if allow_write:
+        if sobject_server:
+            return tools
+        allowed = SAFE_TOOLS | {WRITE_TOOL}
+        return [tool for tool in tools if tool.get("name") in allowed]
+    return [tool for tool in tools if tool_is_read_only(tool, sobject_server=sobject_server)]
 
 
 class SalesforceMCPService:
@@ -30,6 +60,7 @@ class SalesforceMCPService:
         self.user = user or frappe.session.user
         self.settings = frappe.get_single("Salesforce MCP Settings")
         self.url = validate_https_url(self.settings.salesforce_mcp_url, salesforce_api_only=True)
+        self.sobject_server = is_sobject_server(self.url)
         self.timeout = max(5, min(int(self.settings.request_timeout or 60), 120))
         self.salesforce = SalesforceService(self.user)
         self.session_id: str | None = None
@@ -37,6 +68,7 @@ class SalesforceMCPService:
         self._request_id = 0
         self._client = httpx.Client(timeout=self.timeout)
         self._connected = False
+        self._tool_write_map: dict[str, bool] = {}
 
     def connect(self) -> "SalesforceMCPService":
         result = self._rpc(
@@ -69,14 +101,26 @@ class SalesforceMCPService:
             cursor = result.get("nextCursor")
             if not cursor:
                 break
-        return filter_tools(tools, bool(self.settings.allow_write_operations))
+        self._tool_write_map = {
+            tool.get("name", ""): not tool_is_read_only(tool, sobject_server=self.sobject_server)
+            for tool in tools
+        }
+        return filter_tools(
+            tools,
+            bool(self.settings.allow_write_operations),
+            sobject_server=self.sobject_server,
+        )
 
     def call_tool(self, tool_name: str, arguments: dict[str, Any]) -> dict:
         self._ensure_connected()
-        allowed = SAFE_TOOLS | ({WRITE_TOOL} if self.settings.allow_write_operations else set())
-        if tool_name not in allowed:
-            if tool_name == WRITE_TOOL:
+        if tool_name not in self._tool_write_map:
+            self.list_tools()
+        is_write = self.is_write_tool(tool_name)
+        if is_write and not self.settings.allow_write_operations:
+            if tool_name == WRITE_TOOL or self.sobject_server:
                 raise MCPError("Write operations are disabled for this Salesforce MCP connection.")
+        allowed_names = set(self._tool_write_map)
+        if tool_name not in allowed_names:
             raise MCPError(f"Unsupported Salesforce MCP tool: {tool_name}")
         if not isinstance(arguments, dict):
             raise MCPError("MCP tool arguments must be a JSON object.")
@@ -84,6 +128,22 @@ class SalesforceMCPService:
         if result.get("isError"):
             raise MCPError(self._result_text(result) or f"Salesforce MCP tool {tool_name} failed.")
         return result
+
+    def is_write_tool(self, tool_name: str) -> bool:
+        if tool_name in self._tool_write_map:
+            return self._tool_write_map[tool_name]
+        if self.sobject_server:
+            return _normalized_tool_name(tool_name) not in SOBJECT_READ_TOOLS
+        return tool_name == WRITE_TOOL
+
+    def agent_instructions(self) -> str:
+        if self.sobject_server:
+            return """This Salesforce MCP server exposes direct SObject tools. Use getObjectSchema when
+field names are uncertain. Use soqlQuery for precise record queries and always include a WHERE clause
+and LIMIT. Use find for cross-object text search. Never call a create, update, or delete tool unless the
+user explicitly requested that mutation."""
+        return """For Headless 360 operations follow discover, then describe, then dispatch_readonly.
+Only use dispatch for an explicitly requested mutation when it is available."""
 
     def close(self) -> None:
         if self.session_id:

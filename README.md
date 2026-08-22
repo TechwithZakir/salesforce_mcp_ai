@@ -18,6 +18,8 @@ Frappe Python services
 
 The MCP tool list is retrieved at runtime. In read-only mode the server permits only `discover`, `describe`, and `dispatch_readonly`; `dispatch` is removed from the model's tools and independently blocked in Python. When writes are enabled, `dispatch` is held in a ten-minute, user-bound confirmation record until the user explicitly confirms.
 
+The app also supports Salesforce SObject servers. For `platform/sobject-all`, read-only mode exposes only tools marked read-only (plus Salesforce's known schema/query/search/identity/relationship read tools). When writes are enabled, discovered mutation tools are exposed and every create/update/delete call uses the same confirmation gate.
+
 ## Requirements
 
 - Frappe Framework v15 or newer and a working Bench site
@@ -105,6 +107,17 @@ Salesforce MCP URL:   https://api.salesforce.com/platform/mcp/v1/sandbox/platfor
 ```
 
 Use a sandbox External Client App with the same callback and scopes.
+
+### SObject All server
+
+Activate **SObject All** under Salesforce Setup → MCP Servers, then configure:
+
+```text
+Production/Developer org: https://api.salesforce.com/platform/mcp/v1/platform/sobject-all
+Sandbox/Scratch org:      https://api.salesforce.com/platform/mcp/v1/sandbox/platform/sobject-all
+```
+
+Use read-only mode for querying Cases, Opportunities, Accounts, and other records. Turn writes on only when create/update/delete operations are required; confirmation should normally remain enabled.
 
 ## AI provider configuration
 
