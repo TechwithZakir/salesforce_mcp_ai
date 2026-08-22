@@ -76,8 +76,19 @@ def render_pdf(payload: dict) -> bytes:
         parts.append("<h2>Data</h2><table><thead><tr>")
         parts.extend(f"<th>{html.escape(str(column))}</th>" for column in table["columns"])
         parts.append("</tr></thead><tbody>")
+        column_types = table.get("column_types") or {}
         for row in table["rows"]:
-            parts.append("<tr>" + "".join(f"<td>{html.escape(str(value if value is not None else ''))}</td>" for value in row) + "</tr>")
+            cells = []
+            for column, value in zip(table["columns"], row):
+                text = str(value if value is not None else "")
+                escaped = html.escape(text, quote=True)
+                if column_types.get(column) == "email" and "@" in text:
+                    escaped = f"<a href='mailto:{escaped}'>{escaped}</a>"
+                elif column_types.get(column) == "url" and text:
+                    href = text if text.lower().startswith(("http://", "https://")) else f"https://{text}"
+                    escaped = f"<a href='{html.escape(href, quote=True)}'>{escaped}</a>"
+                cells.append(f"<td>{escaped}</td>")
+            parts.append("<tr>" + "".join(cells) + "</tr>")
         parts.append("</tbody></table>")
     parts.append("</body></html>")
     return get_pdf("".join(parts))

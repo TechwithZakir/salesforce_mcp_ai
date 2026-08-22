@@ -99,13 +99,24 @@
       html += `<section class="response-chart"><h4>${escapeHtml(chart.title)}</h4>${chart.labels.map((label, index) => `<div class="chart-row"><span>${escapeHtml(label)}</span><div class="chart-track"><i style="width:${Math.max(4, (Number(chart.values[index]) / maximum) * 100)}%"></i></div><b>${Number(chart.values[index])}</b></div>`).join("")}</section>`;
     });
     if (table) {
-      html += `<div class="response-table-wrap"><table class="response-table"><thead><tr>${table.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("")}</tr></thead><tbody>${table.rows.map((row) => `<tr>${row.map((value) => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+      html += `<div class="response-table-wrap"><table class="response-table"><thead><tr>${table.columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("")}</tr></thead><tbody>${table.rows.map((row) => `<tr>${row.map((value, index) => `<td>${formatTableCell(value, table.column_types?.[table.columns[index]])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     }
     if (exportId) {
       const base = `/api/method/salesforce_mcp_ai.api.exports.download_response?export_id=${encodeURIComponent(exportId)}&format=`;
       html += `<div class="export-actions"><button class="sf-button export-button" data-export-url="${base}pdf" type="button">View PDF</button>${table ? `<button class="sf-button secondary export-button" data-export-url="${base}csv" type="button">Export CSV</button>` : ""}</div>`;
     }
     return html ? `<div class="response-presentation">${html}</div>` : "";
+  }
+  function formatTableCell(value, type) {
+    const text = value == null ? "" : String(value);
+    if (type === "email" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+      return `<a href="mailto:${encodeURIComponent(text)}">${escapeHtml(text)}</a>`;
+    }
+    if (type === "url" && (/^https?:\/\//i.test(text) || /^(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}(?:[/?#].*)?$/i.test(text))) {
+      const href = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+      return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
+    }
+    return escapeHtml(text);
   }
   function call(method, args = {}) {
     const label = methodLabels[method] || "Frappe API request";

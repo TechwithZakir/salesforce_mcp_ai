@@ -118,3 +118,27 @@ class TestResponsePresentation(unittest.TestCase):
         self.assertEqual(presentation["table"]["total_rows"], 2)
         self.assertTrue(presentation["charts"])
         self.assertEqual(sum(presentation["charts"][0]["values"]), 2)
+
+    def test_semantic_table_formats_currency_numbers_email_and_website(self):
+        result = {
+            "structuredContent": {
+                "records": [
+                    {
+                        "Name": "Acme",
+                        "AnnualRevenue": 1250000,
+                        "Employees": 12345,
+                        "Email": "sales@example.com",
+                        "Website": "https://example.com",
+                        "CurrencyIsoCode": "USD",
+                    }
+                ]
+            }
+        }
+
+        table = build_presentation("account", [result])["table"]
+        values = dict(zip(table["columns"], table["rows"][0]))
+
+        self.assertEqual(values["AnnualRevenue"], "USD 1,250,000.00")
+        self.assertEqual(values["Employees"], "12,345")
+        self.assertEqual(table["column_types"]["Email"], "email")
+        self.assertEqual(table["column_types"]["Website"], "url")

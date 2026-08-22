@@ -23,7 +23,11 @@ def build_presentation(answer: str, tool_results: list[dict]) -> dict:
         return {"metrics": [], "table": None, "charts": []}
     rows = records[:MAX_TABLE_ROWS]
     columns = _columns(rows)
-    normalized_rows = [[_display_value(row.get(column)) for column in columns] for row in rows]
+    column_types = {column: _column_type(column, rows) for column in columns}
+    normalized_rows = [
+        [_display_value(row.get(column), column=column, row=row, value_type=column_types[column]) for column in columns]
+        for row in rows
+    ]
     metrics = [
         {"label": "Records", "value": len(records)},
         {"label": "Displayed", "value": len(rows)},
@@ -49,7 +53,12 @@ def build_presentation(answer: str, tool_results: list[dict]) -> dict:
     charts = _build_charts(rows, columns)
     return {
         "metrics": metrics,
-        "table": {"columns": columns, "rows": normalized_rows, "total_rows": len(records)},
+        "table": {
+            "columns": columns,
+            "column_types": column_types,
+            "rows": normalized_rows,
+            "total_rows": len(records),
+        },
         "charts": charts,
     }
 
@@ -112,8 +121,32 @@ def _columns(rows: list[dict]) -> list[str]:
     return columns
 
 
-def _display_value(value: Any) -> str | int | float | bool | None:
-    if value is None or isinstance(value, (str, int, float, bool)):
+def _column_type(column: str, rows: list[dict]) -> str:
+    name = column.lower().replace("_", "")
+    if "email" in name:
+        return "email"
+    if any(token in name for token in ("website", "weburl", "homepage")) or name in {"url", "site"}:
+        return "url"
+    currency_names = ("amount", "revenue", "price", "cost", "balance", "currencyvalue")
+    if any(token in name for token in currency_names):
+        return "currency"
+    if any(isinstance(row.get(column), (int, float)) and not isinstance(row.get(column), bool) for row in rows):
+        return "number"
+    return "text"
+
+
+def _display_value(
+    value: Any, *, column: str = "", row: dict | None = None, value_type: str = "text"
+) -> str | int | float | bool | None:
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        if value_type == "currency":
+            currency = str((row or {}).get("CurrencyIsoCode") or "").strip()
+            formatted = f"{value:,.2f}"
+            return f"{currency} {formatted}" if currency else formatted
+        return f"{value:,}" if isinstance(value, int) else f"{value:,.2f}".rstrip("0").rstrip(".")
+    if isinstance(value, str):
         return value
     return json.dumps(value, ensure_ascii=False, default=str, separators=(",", ":"))[:2000]
 
