@@ -33,7 +33,7 @@ Python dependencies (`httpx` and `openai`) are declared in `pyproject.toml` and 
 
 ```bash
 cd ~/frappe-bench
-bench get-app https://github.com/YOUR-ORG/salesforce_mcp_ai
+bench get-app https://github.com/TechwithZakir/salesforce_mcp_ai
 bench --site yoursite.example install-app salesforce_mcp_ai
 bench --site yoursite.example migrate
 bench build --app salesforce_mcp_ai
