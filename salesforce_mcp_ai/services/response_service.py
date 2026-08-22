@@ -8,9 +8,7 @@ MAX_TABLE_ROWS = 500
 MAX_COLUMNS = 20
 
 
-def build_presentation(
-    answer: str, tool_results: list[dict], *, include_object_definitions: bool = False
-) -> dict:
+def build_presentation(answer: str, tool_results: list[dict]) -> dict:
     """Create a bounded table/chart contract from structured MCP results."""
     candidates: list[list[dict]] = []
     for result in tool_results:
@@ -18,11 +16,9 @@ def build_presentation(
         for payload in payloads:
             _find_record_lists(payload, candidates)
     record_candidates = [records for records in candidates if not _looks_like_object_definition(records)]
-    definition_candidates = [records for records in candidates if _looks_like_object_definition(records)]
     # Salesforce schema responses often contain more rows than the actual query result.
     # Never let those field definitions become the source for record KPIs or charts.
-    eligible_candidates = record_candidates or (definition_candidates if include_object_definitions else [])
-    records = max(eligible_candidates, key=len, default=[])
+    records = max(record_candidates, key=len, default=[])
     if not records:
         return {"metrics": [], "table": None, "charts": []}
     rows = records[:MAX_TABLE_ROWS]
@@ -61,9 +57,17 @@ def build_presentation(
 def _looks_like_object_definition(records: list[dict]) -> bool:
     if not records:
         return False
-    schema_keys = {"label", "name", "type", "length", "required", "picklistValues", "referenceTo"}
     sample_keys = set().union(*(set(record) for record in records[:5]))
-    return len(schema_keys.intersection(sample_keys)) >= 5
+    # SObject schema tools return several metadata arrays. Detect each known
+    # shape so none of them can be mistaken for business records and used for
+    # KPI cards, charts, tables, or exports while definitions are hidden.
+    schema_signatures = (
+        ({"label", "name", "type", "length", "required", "picklistValues", "referenceTo"}, 5),
+        ({"childObject", "field", "relationshipName"}, 3),
+        ({"active", "defaultValue", "label", "value"}, 4),
+        ({"available", "defaultRecordTypeMapping", "master", "name", "recordTypeId"}, 4),
+    )
+    return any(len(keys.intersection(sample_keys)) >= threshold for keys, threshold in schema_signatures)
 
 
 def _result_payloads(result: dict) -> list[Any]:
@@ -148,7 +152,14 @@ def _build_charts(rows: list[dict], columns: list[str]) -> list[dict]:
             None,
         )
     if not category:
-        return []
+        return [
+            {
+                "type": "bar",
+                "title": "Returned Salesforce records",
+                "labels": ["Records"],
+                "values": [len(rows)],
+            }
+        ]
     counts = Counter(str(_display_value(row.get(category)) or "Not set") for row in rows)
     labels, values = zip(*counts.most_common(12)) if counts else ([], [])
     return [

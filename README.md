@@ -4,6 +4,11 @@ A production-oriented Frappe v15+ application that gives each authorized Frappe 
 
 > Salesforce Headless 360 MCP is currently a Salesforce Beta service. Validate availability, limits, and terms for your org before production use.
 
+## Project documentation
+
+- [Development technical documentation](docs/DEVELOPMENT_TECHNICAL_DOCUMENTATION.md)
+- [Complete project presentation script](docs/PROJECT_PRESENTATION_SCRIPT.md)
+
 ## Architecture
 
 ```text

@@ -41,23 +41,6 @@ class TestResponsePresentation(unittest.TestCase):
         }
         self.assertIsNone(build_presentation("schema", [result])["table"])
 
-    def test_object_definitions_can_be_enabled(self):
-        result = {
-            "structuredContent": {"fields": [
-                {
-                    "label": "Opportunity ID",
-                    "name": "Id",
-                    "type": "id",
-                    "length": 18,
-                    "required": False,
-                    "picklistValues": [],
-                    "referenceTo": [],
-                }
-            ]}
-        }
-        presentation = build_presentation("schema", [result], include_object_definitions=True)
-        self.assertEqual(presentation["table"]["total_rows"], 1)
-
     def test_salesforce_records_take_priority_over_larger_object_definition(self):
         fields = [
             {
@@ -77,9 +60,61 @@ class TestResponsePresentation(unittest.TestCase):
         ]
         result = {"structuredContent": {"objectInfo": {"fields": fields}, "records": opportunities}}
 
-        presentation = build_presentation("opportunities", [result], include_object_definitions=True)
+        presentation = build_presentation("opportunities", [result])
 
         self.assertEqual(presentation["table"]["total_rows"], 2)
         self.assertEqual(presentation["table"]["columns"], ["Name", "StageName", "Amount"])
         self.assertTrue(any(metric["label"] == "Total Amount" for metric in presentation["metrics"]))
         self.assertEqual(presentation["charts"][0]["title"], "Amount by Name")
+
+    def test_child_relationship_definitions_do_not_replace_lead_records(self):
+        child_relationships = [
+            {
+                "childObject": f"RelatedObject{index}",
+                "field": "LeadId",
+                "relationshipName": f"RelatedObjects{index}",
+            }
+            for index in range(46)
+        ]
+        leads = [
+            {"Name": f"Lead {index}", "Company": "Acme", "AnnualRevenue": index * 1000}
+            for index in range(1, 11)
+        ]
+        tool_results = [
+            {"structuredContent": {"childRelationships": child_relationships}},
+            {"structuredContent": {"records": leads}},
+        ]
+
+        presentation = build_presentation("latest leads", tool_results)
+
+        self.assertEqual(presentation["table"]["total_rows"], 10)
+        self.assertEqual(presentation["table"]["columns"], ["Name", "Company", "AnnualRevenue"])
+        self.assertTrue(any(metric["label"] == "Total AnnualRevenue" for metric in presentation["metrics"]))
+
+    def test_child_relationship_definitions_are_hidden_without_records(self):
+        result = {
+            "structuredContent": {
+                "childRelationships": [
+                    {"childObject": "ActivityHistory", "field": "WhoId", "relationshipName": "ActivityHistories"}
+                ]
+            }
+        }
+
+        self.assertIsNone(build_presentation("schema", [result])["table"])
+
+    def test_record_response_always_has_cards_chart_and_table(self):
+        result = {
+            "structuredContent": {
+                "records": [
+                    {"Id": "001", "Description": "First unique response"},
+                    {"Id": "002", "Description": "Second unique response"},
+                ]
+            }
+        }
+
+        presentation = build_presentation("records", [result])
+
+        self.assertTrue(presentation["metrics"])
+        self.assertEqual(presentation["table"]["total_rows"], 2)
+        self.assertTrue(presentation["charts"])
+        self.assertEqual(sum(presentation["charts"][0]["values"]), 2)

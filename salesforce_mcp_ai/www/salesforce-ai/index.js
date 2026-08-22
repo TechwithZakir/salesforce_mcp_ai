@@ -103,7 +103,7 @@
     }
     if (exportId) {
       const base = `/api/method/salesforce_mcp_ai.api.exports.download_response?export_id=${encodeURIComponent(exportId)}&format=`;
-      html += `<div class="export-actions"><button class="sf-button export-button" data-export-url="${base}pdf" type="button">Export PDF</button>${table ? `<button class="sf-button secondary export-button" data-export-url="${base}csv" type="button">Export CSV</button>` : ""}</div>`;
+      html += `<div class="export-actions"><button class="sf-button export-button" data-export-url="${base}pdf" type="button">View PDF</button>${table ? `<button class="sf-button secondary export-button" data-export-url="${base}csv" type="button">Export CSV</button>` : ""}</div>`;
     }
     return html ? `<div class="response-presentation">${html}</div>` : "";
   }
